@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Скажи мне, кто твой шлиф — анализ руд по ОМ-снимкам</title>
+<style>
+  :root{
+    --win-bg:#f3f3f3; --panel:#ffffff; --border:#d9d9d9; --border2:#bfbfbf;
+    --accent:#0067c0; --accent2:#1976d2; --text:#1a1a1a; --muted:#5a5a5a;
+    --ok:#0f7b0f; --shadow:0 2px 10px rgba(0,0,0,.14);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:#e8eef5 url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="%23e4ebf3"/><rect width="20" height="20" fill="%23e9eff6"/><rect x="20" y="20" width="20" height="20" fill="%23e9eff6"/></svg>');
+    font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+    color:var(--text); display:flex; justify-content:center; padding:22px 12px;
+  }
+  .window{
+    width:min(1280px,100%); background:var(--win-bg); border:1px solid var(--border2);
+    border-radius:8px; box-shadow:var(--shadow); overflow:hidden;
+  }
+  /* --- титлбар --- */
+  .titlebar{
+    display:flex; align-items:center; gap:9px; padding:7px 10px;
+    background:linear-gradient(#fdfdfd,#f0f0f0); border-bottom:1px solid var(--border);
+    user-select:none;
+  }
+  .titlebar .icon{font-size:15px}
+  .titlebar .title{font-size:13px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .winbtn{width:38px; height:26px; display:inline-flex; align-items:center; justify-content:center;
+    font-size:12px; color:#444; border-radius:4px; cursor:default;}
+  .winbtn:hover{background:#e5e5e5}
+  .winbtn.close:hover{background:#e81123; color:#fff}
+  /* --- вкладки --- */
+  .tabs{display:flex; gap:2px; padding:8px 10px 0 10px;}
+  .tab{
+    padding:6px 16px; font-size:13px; background:#ececec; border:1px solid var(--border);
+    border-bottom:none; border-radius:6px 6px 0 0; cursor:pointer; color:var(--muted);
+  }
+  .tab.active{background:var(--panel); color:var(--text); font-weight:600;
+    box-shadow:inset 0 2px 0 var(--accent);}
+  /* --- корпус --- */
+  .body{display:flex; gap:12px; padding:12px; background:var(--panel);
+    border-top:1px solid var(--border);}
+  .left{flex:1.35; min-width:0; display:flex; flex-direction:column; gap:10px;}
+  .viewer{
+    position:relative; background:#2b2b2b; border:1px solid var(--border2);
+    border-radius:4px; min-height:430px; display:flex; align-items:center; justify-content:center;
+    overflow:hidden;
+  }
+  .viewer img{max-width:100%; max-height:640px; display:block;}
+  .viewer .placeholder{color:#9a9a9a; font-size:13px; text-align:center; padding:40px;}
+  .legend{display:flex; gap:16px; font-size:12px; color:var(--muted); padding:2px 2px;}
+  .legend .sw{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-2px;}
+  .btnrow{display:flex; gap:8px;}
+  button{
+    font-family:inherit; font-size:13px; padding:7px 18px; background:#fbfbfb;
+    border:1px solid var(--border2); border-radius:5px; cursor:pointer;
+  }
+  button:hover{background:#f0f6fc; border-color:var(--accent2);}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600;}
+  button.primary:hover{background:#0059a8;}
+  button:disabled{opacity:.45; cursor:not-allowed;}
+  /* --- правая панель --- */
+  .right{flex:1; min-width:330px; display:flex; flex-direction:column; gap:12px; font-size:13px;}
+  .grpbox{border:1px solid var(--border); border-radius:6px; padding:10px 12px; background:#fdfdfd;}
+  .grpbox h3{font-size:13px; color:var(--accent); font-weight:600; margin-bottom:8px;}
+  .verdict{font-size:17px; font-weight:700; color:var(--accent);}
+  .rule{margin-top:5px; color:var(--muted); font-size:12.5px; line-height:1.45;}
+  table{width:100%; border-collapse:collapse; font-size:12.5px;}
+  th,td{border:1px solid var(--border); padding:5px 8px; text-align:right;}
+  th:first-child, td:first-child{text-align:left;}
+  th{background:#f2f6fa; font-weight:600;}
+  td.hl{background:#eaf3ff; font-weight:600;}
+  .conclusion{line-height:1.5; font-size:12.5px;}
+  .muted{color:var(--muted); font-size:11.5px; line-height:1.45; margin-top:7px;}
+  .progress{display:none; align-items:center; gap:9px; font-size:12.5px; color:var(--muted);}
+  .spinner{width:15px; height:15px; border:2px solid #cfe0f0; border-top-color:var(--accent);
+    border-radius:50%; animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* --- статусбар --- */
+  .statusbar{
+    display:flex; gap:20px; padding:5px 12px; font-size:12px; color:var(--muted);
+    background:#f6f6f6; border-top:1px solid var(--border);
+  }
+  /* --- печатный отчёт (экспорт PDF через диалог печати браузера) --- */
+  #print-report{display:none;}
+  @media print{
+    body{display:block; background:#fff; padding:0;}
+    .window{display:none;}
+    #print-report{display:block; color:#000; font-size:13px;}
+    #print-report h1{font-size:18px; margin-bottom:10px;}
+    #print-report p{margin:6px 0; line-height:1.5;}
+    #print-report table{margin:8px 0;}
+    #print-report img{max-width:100%; max-height:15.5cm; margin-top:10px;
+                      border:1px solid #999; page-break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span class="icon">🔬</span>
+    <span class="title">Скажи мне, кто твой шлиф — анализ руд по ОМ-снимкам</span>
+    <span class="winbtn">—</span><span class="winbtn">▢</span><span class="winbtn close">✕</span>
+  </div>
+
+  <div class="tabs">
+    <div class="tab" id="tab-photo" onclick="showTab('photo')">Снимок</div>
+    <div class="tab active" id="tab-mask" onclick="showTab('mask')">Интерпретируемая маска</div>
+    <div class="tab" id="tab-zones" onclick="showTab('zones')">Карта зон</div>
+  </div>
+
+  <div class="body">
+    <div class="left">
+      <div class="viewer" id="viewer">
+        <div class="placeholder" id="placeholder">
+          Откройте снимок шлифа (JPEG/PNG/TIFF, включая панорамы)<br>
+          и нажмите «Анализировать»
+        </div>
+        <img id="img-photo" style="display:none" alt="снимок">
+        <div id="maskwrap" style="display:none; position:relative; line-height:0;">
+          <img id="img-mask" alt="маска">
+          <canvas id="edit-canvas"
+                  style="display:none; position:absolute; inset:0; cursor:crosshair;"></canvas>
+        </div>
+        <img id="img-zones" style="display:none" alt="карта зон">
+      </div>
+      <div class="legend" id="legend-zones" style="display:none">
+        <span><span class="sw" style="background:rgb(51,192,77)"></span>зона: рядовая</span>
+        <span><span class="sw" style="background:rgb(240,160,32)"></span>зона: труднообогатимая</span>
+        <span><span class="sw" style="background:rgb(40,100,230)"></span>зона: оталькованная</span>
+        <span><span class="sw" style="background:#6e6e6e"></span>нет руды</span>
+      </div>
+      <div class="legend">
+        <span><span class="sw" style="background:rgb(0,200,0)"></span>обычные срастания</span>
+        <span><span class="sw" style="background:rgb(230,40,40)"></span>тонкие срастания</span>
+        <span><span class="sw" style="background:rgb(40,90,255)"></span>тальк</span>
+        <span><span class="sw" style="background:#555"></span>порода / фон</span>
+      </div>
+      <div class="btnrow">
+        <input type="file" id="file" accept="image/*" style="display:none" onchange="fileChosen()">
+        <button onclick="document.getElementById('file').click()">Открыть снимок…</button>
+        <button class="primary" id="btn-analyze" onclick="analyze()" disabled>Анализировать</button>
+        <button id="btn-report" onclick="saveReport()" disabled>JSON</button>
+        <button id="btn-csv" onclick="saveCsv()" disabled>CSV</button>
+        <button id="btn-pdf" onclick="savePdf()" disabled>PDF</button>
+        <button id="btn-edit" onclick="toggleEditor()" disabled>Коррекция маски</button>
+        <div class="progress" id="progress"><div class="spinner"></div><span id="progress-text">Анализ…</span></div>
+      </div>
+      <div class="btnrow" id="editor-bar" style="display:none; flex-wrap:wrap; align-items:center; gap:10px;
+           background:#f4f8ff; border:1px solid var(--border); border-radius:6px; padding:8px 10px;">
+        <b style="font-size:12.5px;">Кисть:</b>
+        <label style="font-size:12.5px"><input type="radio" name="brush" value="ordinary" checked> обычные</label>
+        <label style="font-size:12.5px"><input type="radio" name="brush" value="thin"> тонкие</label>
+        <label style="font-size:12.5px"><input type="radio" name="brush" value="talc"> тальк</label>
+        <label style="font-size:12.5px"><input type="radio" name="brush" value="erase"> ластик</label>
+        <label style="font-size:12.5px">размер <input type="range" id="brush-size" min="6" max="80" value="26" style="vertical-align:middle"></label>
+        <button onclick="sendCorrection()" class="primary">Отправить исправление</button>
+        <button onclick="toggleEditor()">Закрыть</button>
+        <span id="editor-status" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="grpbox">
+        <h3>Результат классификации</h3>
+        <div class="verdict" id="verdict">—</div>
+        <div class="rule" id="rule">Вердикт выводится экспертным правилом по долям фаз — его можно проверить вручную.</div>
+      </div>
+      <div class="grpbox">
+        <h3>Доли фаз (по площади)</h3>
+        <table>
+          <thead><tr><th>фаза</th><th>% площади</th><th>% сульфидов</th></tr></thead>
+          <tbody id="metrics">
+            <tr><td>сульфиды, всего</td><td>—</td><td>—</td></tr>
+            <tr><td>— обычные срастания</td><td>—</td><td>—</td></tr>
+            <tr><td>— тонкие срастания</td><td>—</td><td>—</td></tr>
+            <tr><td>тальк</td><td>—</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="grpbox">
+        <h3>Заключение</h3>
+        <div class="conclusion" id="conclusion">—</div>
+        <div class="muted" id="disclaimer"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span id="st-file">Файл не открыт</span>
+    <span id="st-time"></span>
+    <span style="flex:1"></span>
+    <span>вердикт: правило по долям фаз · сегментация: U-Net</span>
+  </div>
+</div>
+
+<!-- скрытая печатная секция: заполняется из lastResult, видна только при печати -->
+<div id="print-report"></div>
+
+<script>
+let currentFile = null, lastResult = null;
+
+function showTab(which){
+  for(const t of ['photo','mask','zones'])
+    document.getElementById('tab-'+t).classList.toggle('active', which===t);
+  const p = document.getElementById('img-photo'), mw = document.getElementById('maskwrap'),
+        m = document.getElementById('img-mask'), z = document.getElementById('img-zones');
+  p.style.display = (which==='photo' && p.src) ? '' : 'none';
+  mw.style.display = (which==='mask' && m.src) ? '' : 'none';
+  z.style.display = (which==='zones' && z.src) ? '' : 'none';
+  document.getElementById('legend-zones').style.display = (which==='zones' && z.src) ? 'flex' : 'none';
+  if(which!=='photo' && !m.src && p.src){ p.style.display=''; }
+}
+
+function fileChosen(){
+  const f = document.getElementById('file').files[0];
+  if(!f) return;
+  currentFile = f;
+  const url = URL.createObjectURL(f);
+  const p = document.getElementById('img-photo');
+  p.src = url;
+  document.getElementById('img-mask').removeAttribute('src');
+  document.getElementById('img-zones').removeAttribute('src');
+  document.getElementById('btn-edit').disabled = true;
+  if(editing) toggleEditor();
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('btn-analyze').disabled = false;
+  document.getElementById('btn-report').disabled = true;
+  document.getElementById('btn-csv').disabled = true;
+  document.getElementById('btn-pdf').disabled = true;
+  document.getElementById('st-file').textContent = `Открыт: ${f.name} (${(f.size/1048576).toFixed(1)} МБ)`;
+  showTab('photo');
+}
+
+async function analyze(){
+  if(!currentFile) return;
+  const btn = document.getElementById('btn-analyze');
+  btn.disabled = true;
+  const prog = document.getElementById('progress');
+  prog.style.display = 'flex';
+  const big = currentFile.size > 30*1048576;
+  let bigMsg = 'Анализ панорамы — может занять до пары минут…';
+  try {
+    const h = await (await fetch('/api/health')).json();
+    if (h.device === 'cpu') bigMsg = 'Анализ панорамы на CPU-сервере — до 10–15 минут. ' +
+      'Обычные фото считаются за секунды.';
+  } catch(e) {}
+  document.getElementById('progress-text').textContent = big ? bigMsg : 'Анализ…';
+  try{
+    const fd = new FormData();
+    fd.append('file', currentFile);
+    const r = await fetch('/api/analyze', {method:'POST', body:fd});
+    const j = await r.json();
+    if(!r.ok){ throw new Error(j.error || r.statusText); }
+    lastResult = j;
+    document.getElementById('img-photo').src = 'data:image/jpeg;base64,' + j.image_b64;
+    document.getElementById('img-mask').src  = 'data:image/jpeg;base64,' + j.overlay_b64;
+    if(j.zones_b64) document.getElementById('img-zones').src = 'data:image/jpeg;base64,' + j.zones_b64;
+    document.getElementById('btn-edit').disabled = false;
+    document.getElementById('verdict').textContent = 'Сорт руды: ' + j.verdict.toUpperCase();
+    document.getElementById('rule').textContent = 'Сработавшее правило: ' + j.rule;
+    const s = j.shares, pct = v => (100*v).toFixed(1) + '%';
+    document.getElementById('metrics').innerHTML = `
+      <tr><td>сульфиды, всего</td><td>${pct(s.sulfide_frac)}</td><td>100%</td></tr>
+      <tr><td>— обычные срастания</td><td>${pct(s.ordinary_frac)}</td><td>${pct(s.ordinary_share_of_sulfides)}</td></tr>
+      <tr><td>— тонкие срастания</td><td>${pct(s.thin_frac)}</td><td>${pct(s.thin_share_of_sulfides)}</td></tr>
+      <tr><td class="${s.talc_frac > j.threshold ? 'hl':''}">тальк</td>
+          <td class="${s.talc_frac > j.threshold ? 'hl':''}">${pct(s.talc_frac)}</td><td>—</td></tr>`;
+    document.getElementById('conclusion').textContent = j.conclusion;
+    document.getElementById('disclaimer').textContent = j.disclaimer;
+    document.getElementById('st-file').textContent = `Открыт: ${j.filename} (${j.width}×${j.height})`;
+    document.getElementById('st-time').textContent = `обработка ${j.seconds} с`;
+    document.getElementById('btn-report').disabled = false;
+    document.getElementById('btn-csv').disabled = false;
+    document.getElementById('btn-pdf').disabled = false;
+    showTab('mask');
+  }catch(e){
+    alert('Ошибка анализа: ' + e.message);
+  }finally{
+    prog.style.display = 'none';
+    btn.disabled = false;
+  }
+}
+
+function saveReport(){
+  // экспорт в JSON: полные метрики без тяжёлых картинок (маска есть в PDF)
+  if(!lastResult) return;
+  const {image_b64, overlay_b64, zones_b64, ...rep} = lastResult;
+  const blob = new Blob([JSON.stringify(rep, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (rep.filename || 'report') + '.report.json';
+  a.click();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 5000);
+}
+
+// экспорт CSV: parameter,value; проценты с 2 знаками, разделитель дроби — точка
+function saveCsv(){
+  if(!lastResult) return;
+  const j = lastResult, s = j.shares, p = v => (100*v).toFixed(2);
+  const rows = [
+    ['parameter','value'],
+    ['filename', j.filename], ['width', j.width], ['height', j.height],
+    ['verdict', j.verdict], ['rule', j.rule],
+    ['sulfide_pct', p(s.sulfide_frac)], ['ordinary_pct', p(s.ordinary_frac)],
+    ['thin_pct', p(s.thin_frac)], ['talc_pct', p(s.talc_frac)],
+    ['ordinary_share_of_sulfides_pct', p(s.ordinary_share_of_sulfides)],
+    ['thin_share_of_sulfides_pct', p(s.thin_share_of_sulfides)],
+    ['annotated_input', j.annotated_input], ['seconds', j.seconds],
+  ];
+  const esc = v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g,'""') + '"' : String(v));
+  const csv = rows.map(r => r.map(esc).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([String.fromCharCode(0xFEFF) + csv], {type:'text/csv;charset=utf-8'}));  // BOM — кириллица в Excel
+  a.download = (j.filename || 'report') + '.report.csv';
+  a.click();
+}
+
+// экспорт PDF: заполняем печатную секцию и зовём диалог печати браузера
+async function savePdf(){
+  if(!lastResult) return;
+  // PDF собирает сервер — одинаково работает во всех браузерах
+  const btn = document.getElementById('btn-pdf');
+  btn.disabled = true; btn.textContent = 'PDF…';
+  try{
+    const {image_b64, ...payload} = lastResult;
+    const r = await fetch('/api/report_pdf', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    if(!r.ok) throw new Error(r.statusText);
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (lastResult.filename || 'report') + '.report.pdf';
+    a.click();
+    setTimeout(()=> URL.revokeObjectURL(a.href), 5000);
+  }catch(e){ alert('Ошибка PDF: ' + e.message); }
+  finally{ btn.disabled = false; btn.textContent = 'PDF'; }
+}
+
+function savePdfPrint_unused(){
+  if(!lastResult) return;
+  const j = lastResult, s = j.shares, pct = v => (100*v).toFixed(1) + '%';
+  const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  document.getElementById('print-report').innerHTML = `
+    <h1>Скажи мне, кто твой шлиф — отчёт</h1>
+    <p><b>Файл:</b> ${esc(j.filename)} (${j.width}×${j.height} px) ·
+       <b>Дата:</b> ${new Date().toLocaleString('ru-RU')} · обработка ${j.seconds} с</p>
+    <p><b>Вердикт:</b> ${esc(j.verdict).toUpperCase()}<br><b>Правило:</b> ${esc(j.rule)}</p>
+    <table>
+      <thead><tr><th>фаза</th><th>% площади</th><th>% сульфидов</th></tr></thead>
+      <tbody>
+        <tr><td>сульфиды, всего</td><td>${pct(s.sulfide_frac)}</td><td>100%</td></tr>
+        <tr><td>— обычные срастания</td><td>${pct(s.ordinary_frac)}</td><td>${pct(s.ordinary_share_of_sulfides)}</td></tr>
+        <tr><td>— тонкие срастания</td><td>${pct(s.thin_frac)}</td><td>${pct(s.thin_share_of_sulfides)}</td></tr>
+        <tr><td>тальк</td><td>${pct(s.talc_frac)}</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p><b>Заключение:</b> ${esc(j.conclusion)}</p>
+    <p style="color:#555; font-size:11.5px">${esc(j.disclaimer)}</p>
+    <img src="data:image/jpeg;base64,${j.overlay_b64}" alt="интерпретируемая маска">`;
+  // печатаем только после декодирования картинки — иначе в PDF маска обрезана/пуста
+  const img = document.querySelector('#print-report img');
+  Promise.resolve(img.decode ? img.decode() : null)
+    .catch(()=>{})
+    .then(()=> setTimeout(()=> window.print(), 60));
+}
+
+/* ---------- режим экспертной коррекции маски (active learning) ---------- */
+let editing = false, drawing = false;
+const BRUSH_RGB = {ordinary:'rgb(0,200,0)', thin:'rgb(230,40,40)', talc:'rgb(40,90,255)'};
+
+function toggleEditor(){
+  editing = !editing;
+  const bar = document.getElementById('editor-bar'), cv = document.getElementById('edit-canvas');
+  if(editing){
+    showTab('mask');
+    const img = document.getElementById('img-mask');
+    if(cv.width !== img.naturalWidth){        // новый снимок — чистый слой правок
+      cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    }
+    cv.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;opacity:.55;cursor:crosshair;';
+    bar.style.display = 'flex';
+    document.getElementById('editor-status').textContent =
+      'Рисуйте поверх маски — правки уйдут в набор дообучения.';
+  } else {
+    cv.style.display = 'none';
+    bar.style.display = 'none';
+  }
+}
+
+function drawAt(e){
+  const cv = document.getElementById('edit-canvas'), ctx = cv.getContext('2d');
+  const rect = cv.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * cv.width / rect.width;
+  const y = (e.clientY - rect.top) * cv.height / rect.height;
+  const r = (+document.getElementById('brush-size').value) * cv.width / rect.width / 2;
+  const mode = document.querySelector('input[name=brush]:checked').value;
+  if(mode === 'erase'){ ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; }
+  else { ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = BRUSH_RGB[mode]; }
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+}
+document.getElementById('edit-canvas').addEventListener('pointerdown', e=>{
+  drawing = true; drawAt(e); e.target.setPointerCapture(e.pointerId); e.preventDefault();});
+document.getElementById('edit-canvas').addEventListener('pointermove', e=>{ if(drawing) drawAt(e); });
+document.getElementById('edit-canvas').addEventListener('pointerup', ()=> drawing = false);
+
+async function sendCorrection(){
+  if(!lastResult) return;
+  const cv = document.getElementById('edit-canvas');
+  const st = document.getElementById('editor-status');
+  st.textContent = 'Отправка…';
+  try{
+    const r = await fetch('/api/correction', {method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({filename:lastResult.filename, verdict:lastResult.verdict,
+        width:lastResult.width, height:lastResult.height, note:'ui-correction',
+        mask_png_b64: cv.toDataURL('image/png')})});
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || r.statusText);
+    st.textContent = '✓ ' + (j.message || 'Сохранено');
+  }catch(e){ st.textContent = 'Ошибка: ' + e.message; }
+}
+</script>
+</body>
+</html>

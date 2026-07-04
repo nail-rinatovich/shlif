@@ -1,0 +1,11 @@
+# CPU-деплой: лёгкие колёса torch без CUDA
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.4
+segmentation-models-pytorch>=0.5
+opencv-python-headless>=4.10
+pillow>=10
+numpy>=1.26
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart
+fpdf2>=2.8

@@ -1,0 +1,6 @@
+artifacts/
+reports/
+data/
+__pycache__/
+*.log
+checkpoints/talc_best.pt

@@ -1,0 +1,13 @@
+# Все зависимости — открытые лицензии (BSD/MIT/Apache-2.0), коммерческое использование разрешено
+torch>=2.4
+torchvision
+segmentation-models-pytorch>=0.5
+albumentations>=2.0
+opencv-python-headless>=4.10
+pillow>=10
+numpy>=1.26
+pandas>=2.2
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart
+fpdf2>=2.8

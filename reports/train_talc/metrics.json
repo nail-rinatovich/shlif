@@ -1,0 +1,14 @@
+{
+  "best": {
+    "epoch": 22,
+    "loss": 0.2812,
+    "val_mae_talc_pp": 7.64,
+    "val_fp_neg_pp": 0.64,
+    "val_iou": 0.2745,
+    "score": 9.57
+  },
+  "encoder": "resnet34",
+  "size": 768,
+  "epochs": 100,
+  "final": false
+}

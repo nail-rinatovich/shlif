@@ -1,0 +1,10 @@
+services:
+  shlif:
+    build: .
+    container_name: shlif
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    restart: unless-stopped
+    shm_size: "2gb"          # multiprocessing shared memory для панорам
+    environment:
+      - OMP_NUM_THREADS=8

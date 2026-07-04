@@ -1,0 +1,15 @@
+{
+  "file": "/home/nornikel/data/shlif/Панорамы/8.jpg",
+  "width": 21662,
+  "height": 15879,
+  "processed_at_scale": 1.0,
+  "ordinary_frac": 0.00169,
+  "thin_frac": 0.01359,
+  "talc_frac": 0.00589,
+  "sulfide_frac": 0.01527,
+  "ordinary_share_of_sulfides": 0.11053,
+  "thin_share_of_sulfides": 0.88947,
+  "verdict": "труднообогатимая",
+  "rule": "тальк 0.6% ≤ 10%; тонкие срастания преобладают (89% сульфидной массы)",
+  "seconds": 64.0
+}

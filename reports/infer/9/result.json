@@ -1,0 +1,15 @@
+{
+  "file": "/home/nornikel/data/shlif/Панорамы/9.jpg",
+  "width": 18317,
+  "height": 12151,
+  "processed_at_scale": 1.0,
+  "ordinary_frac": 0.00233,
+  "thin_frac": 0.00503,
+  "talc_frac": 0.15553,
+  "sulfide_frac": 0.00735,
+  "ordinary_share_of_sulfides": 0.31632,
+  "thin_share_of_sulfides": 0.68368,
+  "verdict": "оталькованная",
+  "rule": "тальк 15.6% > 10% площади",
+  "seconds": 41.2
+}

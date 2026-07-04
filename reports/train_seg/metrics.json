@@ -1,0 +1,6 @@
+{
+  "best_mean_f1_fg": 0.6227,
+  "encoder": "resnet34",
+  "epochs": 30,
+  "size": 512
+}

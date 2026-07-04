@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Инструкция - Скажи мне, кто твой шлиф</title>
+<style>
+  body{font-family:"Segoe UI",system-ui,sans-serif;max-width:860px;margin:0 auto;
+       padding:28px 18px;color:#1a1a1a;line-height:1.55;background:#f6f8fb;}
+  h1{font-size:24px;color:#0067c0;margin-bottom:4px;}
+  h2{font-size:17px;color:#0067c0;margin:22px 0 8px;}
+  .card{background:#fff;border:1px solid #d9d9d9;border-radius:8px;padding:16px 20px;margin:14px 0;}
+  ol li,ul li{margin:7px 0;}
+  code{background:#eef3f9;padding:1px 6px;border-radius:4px;font-size:13px;}
+  .rule{background:#eef7ee;border-left:4px solid #2e9e46;padding:10px 14px;border-radius:4px;}
+  .warn{background:#fff8e6;border-left:4px solid #e0a900;padding:10px 14px;border-radius:4px;}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;}
+  a{color:#0067c0;}
+  table{border-collapse:collapse;width:100%;font-size:14px;}
+  th,td{border:1px solid #d9d9d9;padding:6px 10px;text-align:left;}
+  th{background:#f2f6fa;}
+</style>
+</head>
+<body>
+<h1>🔬 Скажи мне, кто твой шлиф</h1>
+<p>Автоматическая классификация руд по ОМ-снимкам полированных шлифов.<br>
+Команда <b>&lt;SCRIPT&gt;</b> - Артём Штода, Наиль Фахретдинов · Норникель AI Science Hack 2026.</p>
+
+<div class="card">
+<h2>Как проанализировать снимок (3 шага)</h2>
+<ol>
+  <li><b>«Открыть снимок…»</b> - выберите файл шлифа: JPEG, PNG или TIFF.
+      Поддерживаются и обычные фото, и панорамы до ~600 Мп.</li>
+  <li><b>«Анализировать»</b> - обычное фото считается 2–15 секунд;
+      панорама: до ~2 минут на GPU-стенде, до 10–15 минут на CPU-стенде.</li>
+  <li>Готово: вкладка <b>«Интерпретируемая маска»</b> показывает раскраску фаз,
+      справа - сорт руды, сработавшее правило, таблица долей и текстовое заключение.</li>
+</ol>
+</div>
+
+<div class="card">
+<h2>Что означают цвета</h2>
+<ul>
+  <li><span class="sw" style="background:rgb(0,200,0)"></span><b>Зелёный</b> - обычные срастания сульфидов (крупные компактные зёрна).</li>
+  <li><span class="sw" style="background:rgb(230,40,40)"></span><b>Красный</b> - тонкие срастания (сульфиды, замещённые нерудной фазой).</li>
+  <li><span class="sw" style="background:rgb(40,90,255)"></span><b>Синий</b> - тальк (области оталькования).</li>
+  <li><span class="sw" style="background:#555"></span><b>Без окраски</b> - порода / фон.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Как выносится вердикт</h2>
+<div class="rule">
+<b>Сорт определяет экспертное правило, а не нейросеть:</b><br>
+тальк &gt; 10 % площади → <b>ОТАЛЬКОВАННАЯ</b>;<br>
+иначе тонких срастаний больше обычных → <b>ТРУДНООБОГАТИМАЯ</b>;<br>
+иначе → <b>РЯДОВАЯ</b>.
+</div>
+<p>Нейросеть только сегментирует пиксели; доли площадей и правило видны в отчёте -
+геолог может проверить каждый шаг и не согласиться с вердиктом.</p>
+</div>
+
+<div class="card">
+<h2>Экспорт результатов</h2>
+<table>
+<tr><th>Кнопка</th><th>Что получите</th></tr>
+<tr><td><b>JSON</b></td><td>полные метрики машиночитаемым файлом: вердикт, правило, все доли, счётчик зон - для интеграции в лабораторный пайплайн</td></tr>
+<tr><td><b>CSV</b></td><td>таблица долей для Excel / лабораторного журнала</td></tr>
+<tr><td><b>PDF</b></td><td>готовый файл-отчёт: вердикт, правило, таблица, заключение и маска - собирается на сервере и скачивается</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Карта зон и коррекция маски</h2>
+<ul>
+  <li>Вкладка <b>«Карта зон»</b>: снимок делится на блоки, каждый блок красится по своему
+      локальному вердикту (зелёный - рядовая зона, оранжевый - труднообогатимая,
+      синий - оталькованная, серый - руды нет). Видно, где именно на шлифе проблемные участки.</li>
+  <li>Кнопка <b>«Коррекция маски»</b> - режим экспертной проверки: рисуйте кистью прямо
+      поверх маски (классы: обычные / тонкие / тальк, есть ластик) и нажмите
+      «Отправить исправление» - правка сохранится на сервере в наборе для дообучения модели.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Особые случаи</h2>
+<div class="warn">
+<b>Файлы с экспертной разметкой</b> (синие контуры из папки «Области оталькования»):
+сервис распознаёт их автоматически и считает долю талька <b>по контурам эксперта</b>,
+о чём честно предупреждает в заключении. Для оценки самой модели загружайте чистый
+оригинал снимка (лежит уровнем выше, имя файла то же).
+</div>
+<ul>
+  <li>Панорамы обрабатываются в полном разрешении - дольше, но точнее.</li>
+  <li>Синие минералы (ковеллин) с разметкой не путаются - проверено.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Стенды и API</h2>
+<ul>
+  <li>GPU-стенд (основной): <a href="http://89.104.68.80:8082">http://89.104.68.80:8082</a></li>
+  <li>CPU-стенд (резерв, РФ): <a href="http://89.104.68.80:8081">http://89.104.68.80:8081</a></li>
+  <li>API: <code>POST /api/analyze</code> (multipart, поле file) → JSON; <code>GET /api/health</code>.</li>
+  <li>Локальное развёртывание: Docker, см. <code>README.md</code> и <code>deploy.sh</code> в репозитории.</li>
+</ul>
+</div>
+</body>
+</html>
